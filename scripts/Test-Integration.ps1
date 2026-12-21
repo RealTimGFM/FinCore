@@ -93,7 +93,12 @@ finally {
     }
     catch { $cleanupFailed = $true }
     finally {
-        foreach ($key in $keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key], 'Process') }
+        foreach ($key in $keys) {
+            # Preserve absence: newer .NET versions distinguish an empty value from null.
+            $previousValue = $saved[$key]
+            if ($null -eq $previousValue) { $previousValue = [NullString]::Value }
+            [Environment]::SetEnvironmentVariable($key, $previousValue, 'Process')
+        }
     }
     if ($cleanupFailed) { throw "Could not remove disposable container $container. Remove this specific container manually." }
 }

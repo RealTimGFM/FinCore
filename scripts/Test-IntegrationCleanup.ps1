@@ -78,6 +78,10 @@ try {
     }
 }
 finally {
-    foreach ($key in $keys) { [Environment]::SetEnvironmentVariable($key, $original[$key], 'Process') }
+    foreach ($key in $keys) {
+        $previousValue = $original[$key]
+        if ($null -eq $previousValue) { $previousValue = [NullString]::Value }
+        [Environment]::SetEnvironmentVariable($key, $previousValue, 'Process')
+    }
 }
 Write-Host "Passed $checks mocked cleanup scenarios; no real Docker commands executed."
