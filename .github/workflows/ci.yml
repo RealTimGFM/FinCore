@@ -4,14 +4,19 @@ on:
   push:
     branches:
       - main
+      - Transactions
 
   pull_request:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -28,5 +33,39 @@ jobs:
       - name: Build
         run: dotnet build --no-restore --configuration Release
 
-      - name: Test
-        run: dotnet test --no-build --configuration Release
+      - name: Unit tests (no SQL Server)
+        run: >-
+          dotnet test FinCore.Tests/FinCore.Tests.csproj
+          --no-build --no-restore --configuration Release
+          --filter 'FullyQualifiedName!~FinCore.Tests.Integration.'
+          --logger 'trx;LogFileName=unit.trx'
+          --results-directory artifacts/TestResults/unit
+
+      - name: Verify integration result gate
+        shell: pwsh
+        run: ./scripts/Test-IntegrationResultsGuard.ps1
+
+      - name: Verify cleanup failure handling (16 mocked scenarios)
+        shell: pwsh
+        run: ./scripts/Test-IntegrationCleanup.ps1
+
+      - name: Integration tests (disposable SQL Server, all 28 required)
+        shell: pwsh
+        run: ./scripts/Test-Integration.ps1 -AllowImagePull
+
+      - name: Remove disposable SQL Server after interruption
+        if: always()
+        shell: bash
+        run: |
+          containers=$(docker ps -aq --filter 'label=fincore.test-run')
+          if [ -n "$containers" ]; then
+            docker rm -f $containers
+          fi
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: artifacts/TestResults/**/*.trx
+          if-no-files-found: error

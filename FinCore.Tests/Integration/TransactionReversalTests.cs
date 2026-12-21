@@ -21,17 +21,7 @@ public sealed class TransactionReversalTests
     [SqlServerFact]
     public async Task ReverseTransaction_RestoresBalanceAndPreservesHistory()
     {
-        var baseConnectionString =
-            Environment.GetEnvironmentVariable(
-                "FINCORE_TEST_SQLSERVER")!;
-
-        var connectionStringBuilder =
-            new SqlConnectionStringBuilder(
-                baseConnectionString)
-            {
-                InitialCatalog =
-                    $"FinCore_ReversalTest_{Guid.NewGuid():N}"
-            };
+        var connectionStringBuilder = SqlServerTestDatabase.CreateConnectionStringBuilder();
 
         var connectionString =
             connectionStringBuilder.ConnectionString;
@@ -186,17 +176,7 @@ public sealed class TransactionReversalTests
     [SqlServerFact]
     public async Task ReverseTransaction_Twice_SecondAttemptIsRejected()
     {
-        var baseConnectionString =
-            Environment.GetEnvironmentVariable(
-                "FINCORE_TEST_SQLSERVER")!;
-
-        var connectionStringBuilder =
-            new SqlConnectionStringBuilder(
-                baseConnectionString)
-            {
-                InitialCatalog =
-                    $"FinCore_DoubleReversalTest_{Guid.NewGuid():N}"
-            };
+        var connectionStringBuilder = SqlServerTestDatabase.CreateConnectionStringBuilder();
 
         var connectionString =
             connectionStringBuilder.ConnectionString;
@@ -763,12 +743,7 @@ public sealed class TransactionReversalTests
     private static DbContextOptions<FinCoreDbContext> CreateOptions(
         string testName)
     {
-        var baseConnectionString = Environment.GetEnvironmentVariable(
-            "FINCORE_TEST_SQLSERVER")!;
-        var builder = new SqlConnectionStringBuilder(baseConnectionString)
-        {
-            InitialCatalog = $"FinCore_{testName}_{Guid.NewGuid():N}"
-        };
+        var builder = SqlServerTestDatabase.CreateConnectionStringBuilder();
 
         return new DbContextOptionsBuilder<FinCoreDbContext>()
             .UseSqlServer(builder.ConnectionString)

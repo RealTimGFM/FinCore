@@ -12,17 +12,7 @@ public sealed class AccountConcurrencyTests
     [SqlServerFact]
     public async Task TwoConcurrentUpdates_SecondUpdateIsRejected()
     {
-        var baseConnectionString =
-            Environment.GetEnvironmentVariable(
-                "FINCORE_TEST_SQLSERVER")!;
-
-        var connectionStringBuilder =
-            new SqlConnectionStringBuilder(
-                baseConnectionString)
-            {
-                InitialCatalog =
-                    $"FinCore_ConcurrencyTest_{Guid.NewGuid():N}"
-            };
+        var connectionStringBuilder = SqlServerTestDatabase.CreateConnectionStringBuilder();
 
         var connectionString =
             connectionStringBuilder.ConnectionString;

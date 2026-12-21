@@ -138,13 +138,7 @@ public sealed class MerchantResolutionTests
 
     private static DbContextOptions<FinCoreDbContext> CreateOptions()
     {
-        var baseConnectionString =
-            Environment.GetEnvironmentVariable("FINCORE_TEST_SQLSERVER")!;
-
-        var builder = new SqlConnectionStringBuilder(baseConnectionString)
-        {
-            InitialCatalog = $"FinCore_MerchantResolution_{Guid.NewGuid():N}"
-        };
+        var builder = SqlServerTestDatabase.CreateConnectionStringBuilder();
 
         return new DbContextOptionsBuilder<FinCoreDbContext>()
             .UseSqlServer(builder.ConnectionString)

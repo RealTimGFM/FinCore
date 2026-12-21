@@ -12,17 +12,7 @@ public sealed class TransactionAtomicityTests
     [SqlServerFact]
     public async Task ConcurrencyConflict_RollsBackTransactionAndBalanceChange()
     {
-        var baseConnectionString =
-            Environment.GetEnvironmentVariable(
-                "FINCORE_TEST_SQLSERVER")!;
-
-        var connectionStringBuilder =
-            new SqlConnectionStringBuilder(
-                baseConnectionString)
-            {
-                InitialCatalog =
-                    $"FinCore_AtomicityTest_{Guid.NewGuid():N}"
-            };
+        var connectionStringBuilder = SqlServerTestDatabase.CreateConnectionStringBuilder();
 
         var connectionString =
             connectionStringBuilder.ConnectionString;

@@ -318,17 +318,7 @@ public sealed class TransactionIdempotencyTests
     private static DbContextOptions<FinCoreDbContext>
         CreateOptions(string testName)
     {
-        var baseConnectionString =
-            Environment.GetEnvironmentVariable(
-                "FINCORE_TEST_SQLSERVER")!;
-
-        var connectionStringBuilder =
-            new SqlConnectionStringBuilder(
-                baseConnectionString)
-            {
-                InitialCatalog =
-                    $"FinCore_Idempotency_{testName}_{Guid.NewGuid():N}"
-            };
+        var connectionStringBuilder = SqlServerTestDatabase.CreateConnectionStringBuilder();
 
         return new DbContextOptionsBuilder<FinCoreDbContext>()
             .UseSqlServer(
