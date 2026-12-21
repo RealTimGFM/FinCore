@@ -1,6 +1,9 @@
 using FinCore.Application.Accounts;
+using FinCore.Application.Categories;
 using FinCore.Application.Common.Pagination;
 using FinCore.Application.Common.Persistence;
+using FinCore.Application.Merchants;
+using FinCore.Application.Transactions.Classification;
 using FinCore.Domain.Transactions;
 
 namespace FinCore.Application.Transactions;
@@ -9,15 +12,24 @@ public sealed class TransactionService
 {
     private readonly IAccountRepository _accountRepository;
     private readonly ITransactionRepository _transactionRepository;
+    private readonly ICategoryRepository _categoryRepository;
+    private readonly TransactionCategoryClassifier _categoryClassifier;
+    private readonly MerchantMemoryLearner _merchantMemoryLearner;
     private readonly IUnitOfWork _unitOfWork;
 
     public TransactionService(
         IAccountRepository accountRepository,
         ITransactionRepository transactionRepository,
+        ICategoryRepository categoryRepository,
+        TransactionCategoryClassifier categoryClassifier,
+        MerchantMemoryLearner merchantMemoryLearner,
         IUnitOfWork unitOfWork)
     {
         _accountRepository = accountRepository;
         _transactionRepository = transactionRepository;
+        _categoryRepository = categoryRepository;
+        _categoryClassifier = categoryClassifier;
+        _merchantMemoryLearner = merchantMemoryLearner;
         _unitOfWork = unitOfWork;
     }
 
@@ -40,6 +52,15 @@ public sealed class TransactionService
             command.Amount,
             command.Description,
             command.OccurredAtUtc);
+
+        var classification = await _categoryClassifier.ClassifyAsync(
+            transaction.Description,
+            cancellationToken);
+
+        if (classification.CategoryId.HasValue)
+        {
+            transaction.SetCategory(classification.CategoryId.Value);
+        }
 
         account.ApplyTransaction(
             transaction.Amount,
@@ -130,6 +151,57 @@ public sealed class TransactionService
             : Map(transaction);
     }
 
+    public async Task<TransactionDto?> SetCategoryAsync(
+        Guid transactionId,
+        Guid? categoryId,
+        CancellationToken cancellationToken = default)
+    {
+        var transaction =
+            await _transactionRepository.GetByIdForUpdateAsync(
+                transactionId,
+                cancellationToken);
+
+        if (transaction is null)
+        {
+            return null;
+        }
+
+        if (categoryId.HasValue)
+        {
+            var category =
+                await _categoryRepository.GetByIdAsync(
+                    categoryId.Value,
+                    cancellationToken);
+
+            if (category is null)
+            {
+                throw new KeyNotFoundException(
+                    "Category was not found.");
+            }
+
+            if (category.IsArchived)
+            {
+                throw new InvalidOperationException(
+                    "An archived category cannot be assigned to a transaction.");
+            }
+        }
+
+        transaction.SetCategory(categoryId);
+
+        if (categoryId.HasValue && !transaction.IsReversal)
+        {
+            await _merchantMemoryLearner.LearnAsync(
+                transaction.Description,
+                categoryId.Value,
+                cancellationToken);
+        }
+
+        await _unitOfWork.SaveChangesAsync(
+            cancellationToken);
+
+        return Map(transaction);
+    }
+
     public async Task<PagedResult<TransactionDto>> GetByAccountIdAsync(
         Guid accountId,
         int page,
@@ -190,6 +262,7 @@ public sealed class TransactionService
             transaction.Description,
             transaction.OccurredAtUtc,
             transaction.CreatedAtUtc,
+            transaction.CategoryId,
             transaction.ReversalOfTransactionId,
             transaction.IsReversal);
     }

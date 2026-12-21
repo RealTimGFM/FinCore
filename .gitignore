@@ -463,6 +463,8 @@ ehthumbs_vista.db
 *.stackdump
 tempc#.py
 temp.txt
+.agents
+
 
 # Folder config file
 [Dd]esktop.ini
